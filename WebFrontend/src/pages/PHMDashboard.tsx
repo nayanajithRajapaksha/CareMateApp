@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Edit2, Check, X, Search, Building2, Phone, Baby, Clock, BellRing, Shield } from 'lucide-react';
+import { Edit2, Check, X, Search, Building2, Phone, Baby, Clock, BellRing, Shield, ChevronLeft, ChevronRight } from 'lucide-react';
 import { phmService } from '../services/phmService';
 import { staffService } from '../services/staffService';
 import { VaccinationCardModal } from '../components/VaccinationCardModal';
@@ -112,6 +112,13 @@ export const PHMDashboard: React.FC = () => {
   const [bookingFilter, setBookingFilter] = useState<'all' | 'upcoming'>('upcoming');
   const [calendarYear, setCalendarYear] = useState(new Date().getFullYear());
   const [calendarMonth, setCalendarMonth] = useState(formatDate(new Date()).slice(0, 7));
+  const changeCalendarMonth = (offset: number) => {
+    const [year, month] = calendarMonth.split('-').map(Number);
+    const nextDate = new Date(year, month - 1 + offset, 1);
+    const nextYear = nextDate.getFullYear();
+    setCalendarYear(nextYear);
+    setCalendarMonth(`${nextYear}-${String(nextDate.getMonth() + 1).padStart(2, '0')}`);
+  };
   const calendarDates = useMemo(() => {
     const [year, month] = calendarMonth.split('-').map(Number);
     const firstOfMonth = new Date(year, month - 1, 1);
@@ -131,8 +138,10 @@ export const PHMDashboard: React.FC = () => {
   }, [calendarYear]);
   const yearOptions = useMemo(() => {
     const currentYear = new Date().getFullYear();
-    return Array.from({ length: 6 }, (_, index) => currentYear + index);
-  }, []);
+    const firstYear = Math.min(currentYear, calendarYear);
+    const finalYear = Math.max(currentYear + 10, calendarYear);
+    return Array.from({ length: finalYear - firstYear + 1 }, (_, index) => firstYear + index);
+  }, [calendarYear]);
 
   const fetchDashboardData = async () => {
     setLoading(true);
@@ -305,17 +314,27 @@ export const PHMDashboard: React.FC = () => {
           </div>
         </div>
         <div style={{ marginTop: 12, width: '100%' }}>
-          <div style={{ display: 'flex', gap: 10 }}>
-            <label style={{ display: 'block', width: 120, fontSize: 12, color: 'var(--color-text-muted)' }}>Year
-              <select className="input-field" value={calendarYear} onChange={e => { const year = Number(e.target.value); setCalendarYear(year); setCalendarMonth(`${year}-${calendarMonth.slice(5)}`); }} style={{ display: 'block', width: '100%', marginTop: 4, padding: '8px 10px' }}>
-                {yearOptions.map(year => <option key={year} value={year}>{year}</option>)}
-              </select>
-            </label>
-            <label style={{ display: 'block', width: 150, fontSize: 12, color: 'var(--color-text-muted)' }}>Month
-              <select className="input-field" value={calendarMonth.slice(5)} onChange={e => setCalendarMonth(`${calendarYear}-${e.target.value}`)} style={{ display: 'block', width: '100%', marginTop: 4, padding: '8px 10px' }}>
-                {monthOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-              </select>
-            </label>
+          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <label style={{ display: 'block', width: 120, fontSize: 12, color: 'var(--color-text-muted)' }}>Year
+                <select className="input-field" value={calendarYear} onChange={e => { const year = Number(e.target.value); setCalendarYear(year); setCalendarMonth(`${year}-${calendarMonth.slice(5)}`); }} style={{ display: 'block', width: '100%', marginTop: 4, padding: '8px 10px' }}>
+                  {yearOptions.map(year => <option key={year} value={year}>{year}</option>)}
+                </select>
+              </label>
+              <label style={{ display: 'block', width: 150, fontSize: 12, color: 'var(--color-text-muted)' }}>Month
+                <select className="input-field" value={calendarMonth.slice(5)} onChange={e => setCalendarMonth(`${calendarYear}-${e.target.value}`)} style={{ display: 'block', width: '100%', marginTop: 4, padding: '8px 10px' }}>
+                  {monthOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </select>
+              </label>
+            </div>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button type="button" className="input-field" aria-label="Previous month" title="Previous month" onClick={() => changeCalendarMonth(-1)} style={{ width: 40, height: 40, padding: 8, display: 'grid', placeItems: 'center', cursor: 'pointer' }}>
+                <ChevronLeft size={18} />
+              </button>
+              <button type="button" className="input-field" aria-label="Next month" title="Next month" onClick={() => changeCalendarMonth(1)} style={{ width: 40, height: 40, padding: 8, display: 'grid', placeItems: 'center', cursor: 'pointer' }}>
+                <ChevronRight size={18} />
+              </button>
+            </div>
           </div>
         </div>
         <div style={{ width: '100%', display: 'grid', gridTemplateColumns: 'repeat(7, minmax(36px, 1fr))', gap: 6, marginTop: 10, marginBottom: 4 }}>

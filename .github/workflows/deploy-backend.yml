@@ -1,0 +1,77 @@
+name: Deploy CareMate backend
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'Backend/**'
+      - '.github/workflows/deploy-backend.yml'
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    name: Build and deploy backend
+    runs-on: ubuntu-latest
+
+    env:
+      AWS_REGION: ap-southeast-1
+      AWS_ACCOUNT_ID: '859998284302'
+      ECR_REPOSITORY: caremate-backend
+      ECS_CLUSTER: default
+      ECS_SERVICE: caremate-backend
+      EXECUTION_ROLE_ARN: arn:aws:iam::859998284302:role/ecsTaskExecutionRole
+      INFRASTRUCTURE_ROLE_ARN: arn:aws:iam::859998284302:role/ecsInfrastructureRoleforExpressServices
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials with GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push image
+        id: build-image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./Backend
+          file: ./Backend/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+
+      - name: Deploy to ECS Express Mode
+        uses: aws-actions/amazon-ecs-deploy-express-service@v1
+        with:
+          service-name: ${{ env.ECS_SERVICE }}
+          cluster: ${{ env.ECS_CLUSTER }}
+          image: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+          execution-role-arn: ${{ env.EXECUTION_ROLE_ARN }}
+          infrastructure-role-arn: ${{ env.INFRASTRUCTURE_ROLE_ARN }}
+          container-port: 3000
+          health-check-path: /ping
+          environment-variables: |
+            [
+              {"name":"PORT","value":"3000"},
+              {"name":"EMAILJS_SERVICE_ID","value":"${{ vars.EMAILJS_SERVICE_ID }}"},
+              {"name":"EMAILJS_TEMPLATE_ID","value":"${{ vars.EMAILJS_TEMPLATE_ID }}"}
+            ]
+          secrets: |
+            [
+              {"name":"DATABASE_URL","valueFrom":"arn:aws:ssm:ap-southeast-1:859998284302:parameter/caremate/prod/DATABASE_URL"},
+              {"name":"JWT_SECRET","valueFrom":"arn:aws:ssm:ap-southeast-1:859998284302:parameter/caremate/prod/JWT_SECRET"},
+              {"name":"SUPABASE_URL","valueFrom":"arn:aws:ssm:ap-southeast-1:859998284302:parameter/caremate/prod/SUPABASE_URL"},
+              {"name":"SUPABASE_SECRET_KEY","valueFrom":"arn:aws:ssm:ap-southeast-1:859998284302:parameter/caremate/prod/SUPABASE_SECRET_KEY"},
+              {"name":"EMAILJS_PUBLIC_KEY","valueFrom":"arn:aws:ssm:ap-southeast-1:859998284302:parameter/caremate/prod/EMAILJS_PUBLIC_KEY"},
+              {"name":"EMAILJS_PRIVATE_KEY","valueFrom":"arn:aws:ssm:ap-southeast-1:859998284302:parameter/caremate/prod/EMAILJS_PRIVATE_KEY"}
+            ]
